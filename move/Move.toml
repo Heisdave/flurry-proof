@@ -1,0 +1,10 @@
+[package]
+name = "flurry_proof"
+edition = "2024"
+license = "MIT"
+authors = ["Dexter (@heisdave01)"]
+
+[dependencies]
+
+[addresses]
+flurry_proof = "0x0"

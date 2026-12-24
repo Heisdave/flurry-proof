@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flurry Proof: AI-checked bounty escrow on Sui</title>
+<style>
+  :root{--bg:#0d1512;--card:#16211c;--line:#2a3a32;--text:#eef5f0;--muted:#9db3a8;--ice:#7fd4c1;--good:#4ade80;--bad:#f87171}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+  .badge{display:inline-block;border:1px solid var(--ice);color:var(--ice);border-radius:999px;padding:2px 10px;font-size:12px;letter-spacing:.04em}
+  h1{font-size:34px;margin:14px 0 6px} .sub{color:var(--muted);line-height:1.55}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+  .card h2{margin:0 0 8px;font-size:18px} .muted{color:var(--muted);font-size:14px;line-height:1.5}
+  button{background:var(--ice);color:#06231c;border:0;border-radius:12px;padding:13px 18px;font-size:16px;font-weight:700;width:100%;cursor:pointer;margin-top:12px}
+  button.secondary{background:transparent;color:var(--ice);border:1px solid var(--ice)}
+  button:disabled{opacity:.4;cursor:default}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .row:last-child{border-bottom:0}
+  .status{font-weight:800} .open{color:var(--ice)} .paid{color:var(--good)} .fail{color:var(--bad)}
+  textarea{width:100%;min-height:110px;background:#0a100d;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px}
+  .bar{height:10px;background:#0a100d;border-radius:99px;overflow:hidden;margin:8px 0}
+  .bar i{display:block;height:100%;background:var(--ice);width:0;transition:width .8s}
+  .log{font-family:ui-monospace,monospace;font-size:13px;color:var(--muted);white-space:pre-wrap;line-height:1.7}
+  .crit{font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">PAPER DEMO · SUI TESTNET DESIGN · NO REAL FUNDS</span>
+  <h1>❄ Flurry Proof</h1>
+  <p class="sub">Communities lock a bounty, contributors submit proof, AI checks it against the brief,
+  and payment releases from escrow only on a verified pass. Move escrow on Sui, evidence on Walrus,
+  Google sign-in via zkLogin is designed so contributors need no seed phrase or gas.</p>
+
+  <div class="card">
+    <h2>1. The bounty (escrow locked)</h2>
+    <div class="row"><span>Brief</span><b>Lofi explainer thread</b></div>
+    <div class="row"><span>Reward locked in Move escrow</span><b>1.00 SUI (paper)</b></div>
+    <div class="row"><span>Brief + rubric stored</span><b>Walrus blob</b></div>
+    <div class="row"><span>Status</span><span class="status open" id="status">OPEN</span></div>
+    <div class="row"><span>Escrow balance</span><b id="locked">1.00 SUI</b></div>
+    <p class="muted">Rubric: public post link (30, required) · covers CLAY, Sui and Walrus (40, required) ·
+    substantive write-up (30). Pass mark 70, every required criterion must be met.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. Submit proof</h2>
+    <textarea id="evidence">My CLAY thread explains how Flurry Proof locks a bounty in escrow on Sui, stores the proof on Walrus, and releases payment only after the AI check passes. Full breakdown of the brief, the rubric and the verdict inside the thread. https://x.com/example/status/123</textarea>
+    <button class="secondary" id="weakBtn">Try a weak proof instead</button>
+    <button id="checkBtn">Submit proof + run AI check</button>
+  </div>
+
+  <div class="card" id="verdictCard" hidden>
+    <h2>3. AI verdict</h2>
+    <div class="bar"><i id="scoreBar"></i></div>
+    <div class="row"><span>Score</span><b id="score"></b></div>
+    <div id="breakdown"></div>
+    <p id="summary" class="muted"></p>
+  </div>
+
+  <div class="card">
+    <h2>Escrow ledger</h2>
+    <div class="log" id="log">BountyCreated · 1.00 SUI locked · creator: lofi-community</div>
+    <button class="secondary" id="resetBtn">Reset demo</button>
+  </div>
+
+  <p class="muted">How it settles on-chain: the verdict report is stored on Walrus, its blob ID and score are
+  recorded by the checker through <code>submit_verdict</code> in the Move contract, and a pass releases the
+  escrow to the contributor in the same transaction. A fail reopens the bounty and no funds move.
+  After the deadline the creator can refund an unpaid bounty.</p>
+  <p class="muted"><b>Honest MVP state:</b> this page is a labelled paper demo. The Move escrow and deterministic rubric checker are real code, Walrus testnet storage is verified, and zkLogin/Enoki wiring is designed but not live yet. No mainnet funds.</p>
+  <p class="muted">Interested in a pilot or waitlist? Open an issue on the public repo or contact @heisdave01.</p>
+</div>
+<script>
+const RUBRIC=[
+ {label:'Public post link',weight:30,required:true,link:true,signals:['x.com']},
+ {label:'Covers CLAY, Sui and Walrus',weight:40,required:true,signals:['clay','sui','walrus']},
+ {label:'Substantive write-up',weight:30,required:false,minChars:200,signals:['escrow','proof']}];
+let paid=false;
+const $=id=>document.getElementById(id);
+function log(line){$('log').textContent+='\n'+line}
+$('weakBtn').onclick=()=>{$('evidence').value='done, trust me'};
+$('resetBtn').onclick=()=>location.reload();
+$('checkBtn').onclick=()=>{
+  if(paid)return;
+  const text=$('evidence').value, lower=text.toLowerCase();
+  log('ProofSubmitted · claimant: contributor (zkLogin) · evidence -> Walrus blob');
+  let score=0, failedRequired=[], html='';
+  for(const c of RUBRIC){
+    const found=c.signals.filter(s=>lower.includes(s));
+    let ratio=c.signals.length?found.length/c.signals.length:1;
+    if(c.link&&!/https?:\/\/\S+/.test(text))ratio=0;
+    if(c.minChars&&text.trim().length<c.minChars)ratio=Math.min(ratio,.5);
+    const earned=Math.round(c.weight*ratio*100)/100; score+=earned;
+    if(c.required&&earned<c.weight)failedRequired.push(c.label);
+    html+='<div class="crit">'+(earned===c.weight?'✓':'✗')+' '+c.label+' : '+earned+'/'+c.weight+
+      (found.length?' · found: '+found.join(', '):' · nothing found')+'</div>';
+  }
+  score=Math.round(score);
+  const passed=score>=70&&failedRequired.length===0;
+  $('verdictCard').hidden=false;
+  $('score').textContent=score+'/100 (pass mark 70)';
+  $('scoreBar').style.width=score+'%';
+  $('breakdown').innerHTML=html;
+  log('VerdictRecorded · score '+score+' · '+(passed?'PASS':'FAIL')+' · report -> Walrus blob');
+  if(passed){
+    paid=true;
+    $('status').textContent='PAID'; $('status').className='status paid';
+    $('locked').textContent='0.00 SUI';
+    $('summary').textContent='Pass. Every required criterion met, so the Move escrow released 1.00 SUI to the contributor in the verdict transaction.';
+    $('checkBtn').disabled=true; $('checkBtn').textContent='Bounty paid';
+    log('BountyPaid · 1.00 SUI -> contributor');
+  }else{
+    $('status').textContent='OPEN (reopened)'; $('status').className='status fail';
+    $('summary').textContent='Fail'+(failedRequired.length?': required criteria incomplete ('+failedRequired.join(', ')+')':'')+
+      '. No funds moved. The contributor sees exactly what was missing and can resubmit before the deadline.';
+    log('Bounty reopened · funds stay locked · contributor can retry');
+  }
+};
+</script>
+</body>
+</html>
