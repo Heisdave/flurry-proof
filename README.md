@@ -70,6 +70,7 @@ LLM judge with rubric-grounded reasoning, multi-winner bounties, contributor wor
 ## Live links
 
 - Demo: https://heisdave.github.io/flurry-proof/
+- Demo video: https://github.com/Heisdave/flurry-proof/releases/download/demo-v1/Flurry_Proof_Demo.mp4
 - Sui testnet package: https://suiscan.xyz/testnet/object/0x01d7817e77713aaefe8565af3728f865cf5c96656ad3fb9d1ef7a10eca045604
 - Walrus testnet verdict blob: https://aggregator.walrus-testnet.walrus.space/v1/blobs/cuqhrSUUvxomBkOBR1EBO5xFsjnRoG9jBX-APueq26Y
 
